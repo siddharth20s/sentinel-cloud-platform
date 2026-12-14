@@ -34,12 +34,20 @@ public class AssignIncidentHandlerTests
             occurredAt.AddHours(2));
 
         dbContext.Incidents.Add(incident);
+
+        // Add an active Engineer who can receive the assignment.
+        dbContext.Users.Add(
+            User.Create("Siddharth", "test-password-hash", "Engineer"));
+
         await dbContext.SaveChangesAsync();
 
         var contextMock = new Mock<IApplicationDbContext>();
 
         contextMock.Setup(x => x.Incidents)
             .Returns(dbContext.Incidents);
+
+        contextMock.Setup(x => x.Users)
+            .Returns(dbContext.Users);
 
         contextMock.Setup(x => x.IncidentActivities)
             .Returns(dbContext.IncidentActivities);

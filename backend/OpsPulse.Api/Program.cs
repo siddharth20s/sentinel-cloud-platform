@@ -1,4 +1,5 @@
 using OpsPulse.Infrastructure;
+using OpsPulse.Infrastructure.Persistence;
 using OpsPulse.Api.Hubs;
 using OpsPulse.Application.Features.Incidents.Commands.CreateIncident;
 using OpsPulse.Application.Features.Incidents.Queries.GetIncidentById;
@@ -15,22 +16,20 @@ using OpsPulse.Api.Notifications;
 using OpsPulse.Application.Abstractions.Persistence;
 using OpsPulse.Application.Abstractions.Notifications;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using OpsPulse.Api.Authentication;
 using OpsPulse.Application.Abstractions.Authentication;
-using OpsPulse.Api.Contracts.Auth;
-
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-
 builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
 builder.Services.AddInfrastructure(builder.Configuration);
+
 builder.Services.AddScoped<CreateIncidentHandler>();
 builder.Services.AddScoped<GetIncidentByIdHandler>();
 builder.Services.AddScoped<GetIncidentsHandler>();
@@ -41,9 +40,11 @@ builder.Services.AddScoped<ReopenIncidentHandler>();
 builder.Services.AddScoped<AssignIncidentHandler>();
 builder.Services.AddScoped<GetIncidentActivitiesHandler>();
 builder.Services.AddScoped<IngestEventHandler>();
+
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<IIncidentNotifier, SignalRIncidentNotifier>();
 builder.Services.AddHostedService<OutboxProcessor>();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("OpsPulseFrontend", policy =>
@@ -98,30 +99,86 @@ builder.Services.AddAuthorization();
 builder.Services.AddScoped<IUserService, DatabaseUserService>();
 
 var app = builder.Build();
+
+// Database initialization: migrate first, then seed demo accounts.
 using (var scope = app.Services.CreateScope())
 {
+    var services = scope.ServiceProvider;
+    var logger = services.GetRequiredService<ILogger<Program>>();
+    var dbContext = services.GetRequiredService<OpsPulseDbContext>();
+
+    const int maxAttempts = 12;
+    var initialized = false;
+
+    for (var attempt = 1; attempt <= maxAttempts; attempt++)
+    {
+        try
+        {
+            logger.LogInformation(
+                "Applying database migrations. Attempt {Attempt}/{MaxAttempts}",
+                attempt,
+                maxAttempts);
+
+            await dbContext.Database.MigrateAsync();
+
+            initialized = true;
+            break;
+        }
+        catch (Exception ex) when (attempt < maxAttempts)
+        {
+            logger.LogWarning(
+                ex,
+                "Database initialization attempt {Attempt} failed. Retrying in 5 seconds.",
+                attempt);
+
+            await Task.Delay(TimeSpan.FromSeconds(5));
+        }
+    }
+
+    if (!initialized)
+    {
+        await dbContext.Database.MigrateAsync();
+    }
+
     var seeder = new DemoUserSeeder(
-        scope.ServiceProvider.GetRequiredService<IApplicationDbContext>());
+        services.GetRequiredService<IApplicationDbContext>(),
+        services.GetRequiredService<IConfiguration>());
 
     await seeder.SeedAsync();
+
+    logger.LogInformation("Database migrations and demo-user seeding completed.");
 }
+
 app.UseCors("OpsPulseFrontend");
 
 app.MapHub<IncidentHub>("/hubs/incidents");
 
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+// HTTPS is terminated at the reverse proxy in the deployed architecture.
+// The local container stack communicates over its private Docker network.
 
 app.UseAuthentication();
-
 app.UseAuthorization();
 
 app.MapControllers();
+
+app.MapGet("/health/live", () => Results.Ok(new
+{
+    status = "Healthy"
+}));
+
+app.MapGet("/health/ready", async (OpsPulseDbContext dbContext) =>
+{
+    var connected = await dbContext.Database.CanConnectAsync();
+
+    return connected
+        ? Results.Ok(new { status = "Ready" })
+        : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+});
 
 app.Run();

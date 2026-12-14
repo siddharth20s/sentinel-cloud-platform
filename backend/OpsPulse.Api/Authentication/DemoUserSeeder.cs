@@ -1,4 +1,3 @@
-
 using Microsoft.EntityFrameworkCore;
 using OpsPulse.Application.Abstractions.Persistence;
 using OpsPulse.Domain.Entities;
@@ -8,10 +7,14 @@ namespace OpsPulse.Api.Authentication;
 public sealed class DemoUserSeeder
 {
     private readonly IApplicationDbContext _dbContext;
+    private readonly IConfiguration _configuration;
 
-    public DemoUserSeeder(IApplicationDbContext dbContext)
+    public DemoUserSeeder(
+        IApplicationDbContext dbContext,
+        IConfiguration configuration)
     {
         _dbContext = dbContext;
+        _configuration = configuration;
     }
 
     public async Task SeedAsync(
@@ -19,35 +22,38 @@ public sealed class DemoUserSeeder
     {
         var demoUsers = new[]
         {
-            ("opsadmin", "Admin"),
-            ("opsadmin2", "Admin"),
-
-            ("opsengineer", "Engineer"),
-            ("arun.kumar", "Engineer"),
-            ("priya.sharma", "Engineer"),
-            ("rahul.verma", "Engineer"),
-            ("meera.krishnan", "Engineer"),
-            ("vijay.r", "Engineer"),
-            ("ananya.s", "Engineer"),
-            ("karthik.m", "Engineer"),
-            ("divya.p", "Engineer"),
-            ("sanjay.k", "Engineer"),
-
-            ("opsviewer", "Viewer"),
-            ("support.viewer", "Viewer")
+            (
+                _configuration["DemoUsers:Viewer:Username"],
+                _configuration["DemoUsers:Viewer:Password"],
+                "Viewer"
+            ),
+            (
+                _configuration["DemoUsers:Engineer:Username"],
+                _configuration["DemoUsers:Engineer:Password"],
+                "Engineer"
+            ),
+            (
+                _configuration["DemoUsers:Admin:Username"],
+                _configuration["DemoUsers:Admin:Password"],
+                "Admin"
+            )
         };
 
-        foreach (var (username, role) in demoUsers)
+        foreach (var (username, password, role) in demoUsers)
         {
+            if (string.IsNullOrWhiteSpace(username) ||
+                string.IsNullOrWhiteSpace(password))
+            {
+                throw new InvalidOperationException(
+                    $"Demo user configuration is missing for role {role}.");
+            }
+
             var exists = await _dbContext.Users.AnyAsync(
                 x => x.Username.ToLower() == username.ToLower(),
                 cancellationToken);
 
             if (exists)
                 continue;
-
-            // Demo-only password. Replace before production use.
-            var password = "Demo@123";
 
             _dbContext.Users.Add(User.Create(
                 username,
