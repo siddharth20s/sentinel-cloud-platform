@@ -4,7 +4,7 @@ locals {
   aks_subnet_name        = "snet-aks-${var.environment}"
   management_subnet_name = "snet-management-${var.environment}"
   container_registry_name = "acrsentineldev"
-  
+
 
   common_tags = {
     project     = upper(var.project_name)

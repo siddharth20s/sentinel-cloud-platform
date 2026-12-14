@@ -14,7 +14,7 @@ module "platform" {
   management_subnet_prefix = var.management_subnet_prefix
 
   container_registry_name = local.container_registry_name
-  
+
 
   tags = local.common_tags
 }
