@@ -1,0 +1,63 @@
+services:
+  database:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sentinel-opspulse-db
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - opspulse-sql-data:/var/opt/mssql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - bash -c '</dev/tcp/127.0.0.1/1433'
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    restart: unless-stopped
+
+  api:
+    container_name: sentinel-opspulse-api
+    build:
+      context: ../OpsPulse
+      dockerfile: backend/OpsPulse.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Container
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__OpsPulse: "Server=database,1433;Database=OpsPulseDb;User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=true"
+      Jwt__Key: ${JWT_KEY:?Set JWT_KEY in .env}
+      Jwt__Issuer: OpsPulse
+      Jwt__Audience: OpsPulse
+      Jwt__ExpirationMinutes: ${JWT_EXPIRATION_MINUTES:-60}
+      DemoUsers__Viewer__Username: ${VIEWER_USERNAME}
+      DemoUsers__Viewer__Password: ${VIEWER_PASSWORD}
+      DemoUsers__Engineer__Username: ${ENGINEER_USERNAME}
+      DemoUsers__Engineer__Password: ${ENGINEER_PASSWORD}
+      DemoUsers__Admin__Username: ${ADMIN_USERNAME}
+      DemoUsers__Admin__Password: ${ADMIN_PASSWORD}
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    container_name: sentinel-opspulse-frontend
+    build:
+      context: ../OpsPulse/frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+        VITE_SIGNALR_HUB_URL: /hubs/incidents
+    ports:
+      - "8080:8080"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  opspulse-sql-data:
+    name: sentinel-opspulse-sql-data

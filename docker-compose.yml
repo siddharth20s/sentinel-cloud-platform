@@ -1,0 +1,12 @@
+services:
+  floci-az:
+    image: floci/floci-az:latest
+    container_name: sentinel-floci-az
+    ports:
+      - "4577:4577"
+    volumes:
+      - ./data:/app/data
+    environment:
+      FLOCI_AZ_TLS_ENABLED: "true"
+      FLOCI_AZ_STORAGE_MODE: "persistent"
+    restart: unless-stopped
