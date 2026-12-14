@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+﻿import { useCallback, useEffect, useState } from "react";
 import { incidentService } from "../services/incidentService";
 import type { Incident } from "../types/incident";
 
@@ -26,8 +26,35 @@ export function useIncidents() {
   }, []);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let cancelled = false;
+
+    const loadInitialIncidents = async () => {
+      try {
+        const response = await incidentService.getIncidents();
+
+        if (!cancelled) {
+          setIncidents(response.items);
+          setError("");
+        }
+      } catch (err) {
+        console.error("Failed to load incidents:", err);
+
+        if (!cancelled) {
+          setError("Unable to load incidents.");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadInitialIncidents();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return {
     incidents,

@@ -1,5 +1,5 @@
-
 import { AlertTriangle } from "lucide-react";
+import { useState, useEffect } from "react";
 import type { Incident } from "../../types/incident";
 import { severityName, statusName, formatDate } from "../../utils/incidentUtils";
 
@@ -18,6 +18,17 @@ export default function IncidentTable({
   getSlaLabel,
   onIncidentClick,
 }: IncidentTableProps) {
+
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+    }, 60_000);
+
+    return () => window.clearInterval(timer);
+  }, []);
+
   return (
     <>
       {error && <div className="error-message">{error}</div>}
@@ -102,7 +113,7 @@ export default function IncidentTable({
                   <td>
                     <span
                       className={
-                        new Date(incident.slaDueAtUtc).getTime() < Date.now()
+                        now !== null && new Date(incident.slaDueAtUtc).getTime() < now
                           ? "sla-breached"
                           : "sla-normal"
                       }
@@ -118,7 +129,7 @@ export default function IncidentTable({
                   <td className="date-cell">
                     {incident.resolvedAtUtc
                       ? formatDate(incident.resolvedAtUtc)
-                      : "—"}
+                      : "â€”"}
                   </td>
                 </tr>
               ))}

@@ -1,26 +1,7 @@
-
-import {
-  createContext,
-  useContext,
-  useState,
-  type ReactNode,
-} from "react";
+﻿import { useState, type ReactNode } from "react";
+import { AuthContext } from "./AuthContext";
 import { authService } from "../services/authService";
-import type {
-  AuthUser,
-  LoginRequest,
-  LoginResponse,
-} from "../types/auth";
-
-interface AuthContextType {
-  user: AuthUser | null;
-  token: string | null;
-  isAuthenticated: boolean;
-  login: (credentials: LoginRequest) => Promise<void>;
-  logout: () => void;
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+import type { LoginResponse } from "../types/auth";
 
 function getStoredSession(): LoginResponse | null {
   const storedSession = sessionStorage.getItem("opspulse-auth");
@@ -42,7 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     getStoredSession
   );
 
-  const login = async (credentials: LoginRequest) => {
+  const login = async (credentials: import("../types/auth").LoginRequest) => {
     const response = await authService.login(credentials);
 
     sessionStorage.setItem("opspulse-auth", JSON.stringify(response));
@@ -54,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
   };
 
-  const value: AuthContextType = {
+  const value = {
     user: session
       ? { username: session.username, role: session.role }
       : null,
@@ -69,14 +50,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
-
-  return context;
 }

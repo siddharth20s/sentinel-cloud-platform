@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import {
   HubConnection,
   HubConnectionBuilder,
@@ -9,7 +9,6 @@ export function useIncidentRealtime(onIncidentChanged: () => void) {
 
   const callbackRef = useRef(onIncidentChanged);
 
-  callbackRef.current = onIncidentChanged;
 
   useEffect(() => {
     let disposed = false;

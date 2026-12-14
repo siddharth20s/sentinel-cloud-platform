@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useState, useEffect } from "react";
 import {
   CheckCircle2,
   ClipboardCheck,
@@ -8,7 +8,7 @@ import {
   Zap,
 } from "lucide-react";
 
-import { useAuth } from "../../auth/AuthContext";
+import { useAuth } from "../../auth/useAuth";
 import { incidentService } from "../../services/incidentService";
 import type { AssignableUser } from "../../services/incidentService";
 import { IncidentStatus } from "../../types/incident";
@@ -31,6 +31,17 @@ export default function IncidentActions({
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [previousIncidentId, setPreviousIncidentId] = useState(incident.id);
+  const [previousAssignedTo, setPreviousAssignedTo] = useState(incident.assignedTo);
+
+  if (
+  previousIncidentId !== incident.id ||
+  previousAssignedTo !== incident.assignedTo
+) {
+  setPreviousIncidentId(incident.id);
+  setPreviousAssignedTo(incident.assignedTo);
+  setAssignee(incident.assignedTo ?? "");
+}
 
   useEffect(() => {
     if (!canWrite) return;
@@ -51,9 +62,7 @@ export default function IncidentActions({
     void loadUsers();
   }, [canWrite]);
 
-  useEffect(() => {
-    setAssignee(incident.assignedTo ?? "");
-  }, [incident.id, incident.assignedTo]);
+
 
   const execute = async (action: () => Promise<void>) => {
     try {
@@ -150,7 +159,7 @@ export default function IncidentActions({
           <form className="assignment-form" onSubmit={handleAssign}>
             <label htmlFor="incident-assignee">Assign incident</label>
 
-            
+
             <div className="assignment-input-row">
               <input
                 type="text"

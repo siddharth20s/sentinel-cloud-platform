@@ -1,4 +1,4 @@
-
+﻿
 import { useState } from "react";
 import ServicesPage from "./components/services/ServicesPage";
 
@@ -8,7 +8,7 @@ import IncidentFilters from "./components/dashboard/IncidentFilters";
 import IncidentTable from "./components/dashboard/IncidentTable";
 import IncidentDetailsModal from "./components/incidents/IncidentDetailsModal";
 
-import { useAuth } from "./auth/AuthContext";
+import { useAuth } from "./auth/useAuth";
 import LoginPage from "./pages/LoginPage";
 
 import {
